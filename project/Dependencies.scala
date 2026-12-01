@@ -38,7 +38,7 @@ object Dependencies {
   val momentJsVersion = "2.31.0"
 
   val seleniumVersion = "4.54.0"
-  val webDriverManagerVersion = "6.4.0"
+  val webDriverManagerVersion = "6.4.1"
   val scalaJsBenchmarkVersion = "0.10.0"
 
   val compilerPlugins = Def.setting(
