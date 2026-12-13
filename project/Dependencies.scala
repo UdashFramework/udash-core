@@ -23,7 +23,7 @@ object Dependencies {
 
   val sttpVersion = "3.11.0"
 
-  val scalaLoggingVersion = "3.9.6"
+  val scalaLoggingVersion = "4.0.0"
 
   val jettyVersion = "12.1.16"
   val typesafeConfigVersion = "1.4.10"
