@@ -14,6 +14,7 @@ object Dependencies {
   val scalaCssVersion = "1.1.1"
 
   val servletVersion = "4.0.1"
+  val jakartaServletVersion = "6.0.0"
   val avsCommonsVersion = "2.33.0"
 
   val atmosphereJSVersion = "3.1.3"
@@ -128,6 +129,13 @@ object Dependencies {
   )
 
   val restSjsDeps = restCrossDeps
+
+  val restJakartaDeps = Def.setting(
+    Seq(
+      "jakarta.servlet" % "jakarta.servlet-api" % jakartaServletVersion,
+      "org.eclipse.jetty.ee10" % "jetty-ee10-servlet" % jettyVersion % Test,
+    )
+  )
 
   val restJettyDeps = Def.setting(
     Seq(
