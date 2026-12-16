@@ -12,6 +12,10 @@ import javax.servlet.http.{HttpServletRequest, HttpServletResponse}
   */
 object JettyTestSupport {
 
+  /** Whether the container refuses to give the servlet path of a request with an encoded "/" in it, as Servlet 6 does
+    */
+  final val RejectsAmbiguousServletPath = false
+
   /** Tells whether Jetty is still dispatching the request, that is the servlet has not returned from `service` yet */
   def dispatching(request: ServletRequest): () => Boolean = {
     val state = JettyRequest.getBaseRequest(request).getHttpChannelState
