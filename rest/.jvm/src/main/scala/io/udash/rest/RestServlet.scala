@@ -21,7 +21,7 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 import java.util.concurrent.locks.ReentrantLock
-import javax.servlet.http.{HttpServlet, HttpServletRequest, HttpServletResponse}
+import javax.servlet.http.{HttpServlet, HttpServletRequest, HttpServletResponse, MappingMatch}
 import javax.servlet.{AsyncEvent, AsyncListener}
 import scala.annotation.tailrec
 import scala.concurrent.Future
@@ -696,7 +696,7 @@ class RestServlet(
 
   private def readParameters(request: HttpServletRequest): RestParameters = {
     // can't use request.getPathInfo because it decodes the URL before we can split it
-    val pathPrefix = request.getContextPath.orEmpty + request.getServletPath.orEmpty
+    val pathPrefix = request.getContextPath.orEmpty + servletPath(request)
     val path = PlainValue.decodePath(request.getRequestURI.stripPrefix(pathPrefix))
 
     val query = request.getQueryString.opt.map(PlainValue.decodeQuery).getOrElse(Mapping.empty)
@@ -718,6 +718,16 @@ class RestServlet(
     val cookies = cookiesBuilder.result()
 
     RestParameters(path, headers, query, cookies)
+  }
+
+  // The servlet path is decoded, and Servlet 6 refuses to decode one with an encoded "/" in it, so a "/prefix/*" mapping
+  // gives its prefix from the pattern instead
+  private def servletPath(request: HttpServletRequest): String = {
+    val mapping = request.getHttpServletMapping
+    if (mapping != null && mapping.getMappingMatch == MappingMatch.PATH) mapping.getPattern.stripSuffix("/*")
+    else
+      try request.getServletPath.orEmpty
+      catch { case e: IllegalArgumentException => throw HttpErrorException.plain(400, e.getMessage) }
   }
 
   private def readBody(request: HttpServletRequest): HttpBody = {

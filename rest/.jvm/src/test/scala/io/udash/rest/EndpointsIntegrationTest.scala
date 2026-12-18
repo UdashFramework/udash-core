@@ -4,7 +4,6 @@ package rest
 import io.udash.rest.raw.*
 import io.udash.testing.UdashSharedTest
 import monix.execution.Scheduler
-import org.eclipse.jetty.ee8.nested.SessionHandler
 import org.eclipse.jetty.ee8.servlet.{ServletContextHandler, ServletHolder}
 import org.eclipse.jetty.server.Server
 import org.scalatest.BeforeAndAfterAll
@@ -27,11 +26,10 @@ class EndpointsIntegrationTest
     val holder = new ServletHolder(io.udash.rest.RestServlet[TestServerRESTInterface](new TestServerRESTInterfaceImpl))
     holder.setAsyncSupported(true)
 
-    val contextHandler = new ServletContextHandler()
-    contextHandler.setSessionHandler(new SessionHandler)
+    val contextHandler = new ServletContextHandler(ServletContextHandler.SESSIONS)
     contextHandler.addServlet(holder, s"$contextPrefix/*")
 
-    server.setHandler(contextHandler.get())
+    server.setHandler(contextHandler)
   }
 
   def futureHandle(rawHandle: RawRest.HandleRequest): RestRequest => Future[RestResponse] =

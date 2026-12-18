@@ -7,7 +7,6 @@ import monix.eval.Task
 import monix.execution.exceptions.UpstreamTimeoutException
 import monix.execution.{ExecutionModel, Scheduler, UncaughtExceptionReporter}
 import monix.reactive.Observable
-import org.eclipse.jetty.ee8.nested.{ErrorHandler, HttpChannelState, Request as JettyRequest}
 import org.eclipse.jetty.ee8.servlet.{FilterHolder, ServletContextHandler, ServletHolder}
 import org.eclipse.jetty.http.{HttpFields, HttpURI, HttpVersion, MetaData}
 import org.eclipse.jetty.http2.frames.{HeadersFrame, PrefaceFrame, SettingsFrame}
@@ -63,7 +62,7 @@ class RestServletDisconnectTest extends UdashSharedTest with UsesHttpServer {
   private val uncaughtErrors = new ConcurrentLinkedQueue[Throwable]
   private val logEvents = new ConcurrentLinkedQueue[SubstituteLoggingEvent]
   private val errorDispatches = new ConcurrentLinkedQueue[String]
-  private val channelStates = new ConcurrentHashMap[String, HttpChannelState]
+  private val dispatching = new ConcurrentHashMap[String, () => Boolean]
 
   private implicit val scheduler: Scheduler = Scheduler(
     Scheduler.global,
@@ -177,17 +176,7 @@ class RestServletDisconnectTest extends UdashSharedTest with UsesHttpServer {
       )
 
     val handler = new ServletContextHandler()
-    handler.setErrorHandler(new ErrorHandler {
-      override def handle(
-        target: String,
-        baseRequest: JettyRequest,
-        request: HttpServletRequest,
-        response: HttpServletResponse,
-      ): Unit = {
-        errorDispatches.add(s"${request.getDispatcherType} $target -> ${response.getStatus}")
-        super.handle(target, baseRequest, request, response)
-      }
-    })
+    JettyTestSupport.onErrorPage(handler)(errorDispatches.add(_))
     handler.addServlet(servlet(HandleTimeout, cancelOnDisconnect = true), "/api/*")
     handler.addServlet(servlet(HandleTimeout, cancelOnDisconnect = false), "/no-cancel-api/*")
     handler.addServlet(servlet(ShortHandleTimeout, cancelOnDisconnect = true), "/short-timeout-api/*")
@@ -199,7 +188,7 @@ class RestServletDisconnectTest extends UdashSharedTest with UsesHttpServer {
       new FilterHolder(new Filter {
         def doFilter(request: ServletRequest, response: ServletResponse, chain: FilterChain): Unit = {
           val scenario = request.asInstanceOf[HttpServletRequest].getRequestURI.split('/').last
-          channelStates.put(scenario, JettyRequest.getBaseRequest(request).getHttpChannelState)
+          dispatching.put(scenario, JettyTestSupport.dispatching(request))
           chain.doFilter(request, response)
         }
       }),
@@ -339,7 +328,7 @@ class RestServletDisconnectTest extends UdashSharedTest with UsesHttpServer {
     val scenario = path.split('/').last
     assert(latch(started, scenario).await(4, TimeUnit.SECONDS), s"handler for $path never started")
     val deadline = 4.seconds.fromNow
-    while (channelStates.get(scenario).getState == HttpChannelState.State.HANDLING) {
+    while (dispatching.get(scenario)()) {
       assert(deadline.hasTimeLeft(), s"dispatch of $path never returned")
       Thread.sleep(5)
     }

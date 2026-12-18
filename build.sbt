@@ -299,7 +299,8 @@ lazy val udash = project
   )
 
 //for simplifying Travis build matrix and project dependencies
-lazy val jvmLibraries = Seq[ProjectReference](macros, utils, core, rpc, rest, `rest-jetty`, i18n, auth, css)
+lazy val jvmLibraries =
+  Seq[ProjectReference](macros, utils, core, rpc, rest, `rest-jakarta`, `rest-jetty`, i18n, auth, css)
 lazy val `udash-jvm` = project.in(file(".jvm")).aggregate(jvmLibraries: _*).settings(aggregateProjectSettings)
 
 lazy val jsLibraries = Seq[ProjectReference](
@@ -370,6 +371,35 @@ lazy val `rest-js` = jsProjectFor(project, rest)
   .settings(
     libraryDependencies ++= Dependencies.restSjsDeps.value,
     mimaBinaryIssueFilters ++= restMetadataMimaFilters,
+  )
+
+// the servlets live in rest's JVM-only sources; the shared ones only mention them in docs
+def jvmSources(dirs: Seq[File], restBase: File): Seq[File] = dirs.filter(_.toPath.startsWith((restBase / ".jvm").toPath))
+
+// RestServlet and OpenApiServlet on jakarta.servlet, generated from the javax.servlet sources of `rest`
+lazy val `rest-jakarta` = jvmProject(project.in(file("rest/jakarta")))
+  .dependsOn(rest % CompileAndTest)
+  .settings(
+    libraryDependencies ++= Dependencies.restJakartaDeps.value,
+    mimaPreviousArtifacts := Set.empty, // no release has this module yet; set the first one that does
+    // the generated sources only, so that the sources jar has them at their package paths
+    Compile / managedSourceDirectories := Seq((Compile / sourceManaged).value / "jakarta"),
+    Compile / sourceGenerators += Def.task {
+      JakartaSources.generate(
+        jvmSources((rest / Compile / unmanagedSourceDirectories).value, (rest / baseDirectory).value),
+        (Compile / unmanagedSourceDirectories).value,
+        (Compile / sourceManaged).value,
+      )
+    }.taskValue,
+    // the generated sources only, so that the sources jar has them at their package paths
+    Test / managedSourceDirectories := Seq((Test / sourceManaged).value / "jakarta"),
+    Test / sourceGenerators += Def.task {
+      JakartaSources.generate(
+        jvmSources((rest / Test / unmanagedSourceDirectories).value, (rest / baseDirectory).value),
+        (Test / unmanagedSourceDirectories).value,
+        (Test / sourceManaged).value,
+      )
+    }.taskValue,
   )
 
 lazy val `rest-jetty` = jvmProject(project.in(file("rest/jetty")))
