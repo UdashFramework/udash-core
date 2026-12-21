@@ -21,7 +21,7 @@ object Dependencies {
 
   val monixVersion = "3.5.2" // udash-rest only
 
-  val sttpVersion = "3.11.0"
+  val sttpVersion = "3.11.1"
 
   val scalaLoggingVersion = "3.9.6"
 
